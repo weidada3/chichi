@@ -1711,7 +1711,7 @@ do
 		end
 
 		local animate = character:FindFirstChild("Animate")
-		if targetPlayer == player and animate then
+		if animate then
 			local fromAnimate, total = readAnimateFolder(animate)
 			if total > 0 then return fromAnimate, total end
 		end
