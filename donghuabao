@@ -295,6 +295,7 @@ end
 destroyOldGui()
 
 local gui = create("ScreenGui", { Name = "AnimationPackOnlineSearchTest", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 2147483647, IgnoreGuiInset = true })
+if env.OnlineAnimPackStartHidden then gui.Enabled = false end
 local parentSet = false
 if gethui then parentSet = pcall(function() gui.Parent = gethui() end) end
 if not parentSet or not gui.Parent then
