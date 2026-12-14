@@ -54,7 +54,7 @@ local LIGHT_COLORS = {
 	closeHover = Color3.fromRGB(244, 100, 110),
 }
 
-local BG_TRANSPARENCY = 0.12
+local BG_TRANSPARENCY = 0.3
 local currentTheme = "dark"
 local function themeColor(key)
 	return (currentTheme == "dark" and COLORS or LIGHT_COLORS)[key]
@@ -315,11 +315,11 @@ local clickBlocker = create("TextButton", {
 	ZIndex = 0,
 }, gui)
 
-local main = create("Frame", { Name = "Main", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0.84, 0), BackgroundColor3 = COLORS.background, BackgroundTransparency = 0, BorderSizePixel = 0, Active = true, ZIndex = 1 }, gui)
+local main = create("Frame", { Name = "Main", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0.84, 0), BackgroundColor3 = COLORS.background, BackgroundTransparency = BG_TRANSPARENCY, BorderSizePixel = 0, Active = true, ZIndex = 1 }, gui)
 addCorner(main, 16)
 addStroke(main, COLORS.stroke, 1.5)
 create("UISizeConstraint", { MinSize = Vector2.new(520, 320), MaxSize = Vector2.new(520, 390) }, main)
-registerThemed(main, "background", "BackgroundColor3", -BG_TRANSPARENCY)
+registerThemed(main, "background", "BackgroundColor3")
 registerThemed(main:FindFirstChildOfClass("UIStroke"), "stroke", "Color")
 addSoftShadow(main)
 
