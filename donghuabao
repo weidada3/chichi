@@ -1,4 +1,247 @@
--- Roblox 商城动画包在线搜索 / 自动解析 / 入库测试
+--此脚本由QQ 749204033  群 1075988910 独家打造，欢迎进群交流学习 乱改代码四全家
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+
+
+local WHITELIST_CONFIG = {
+    -- GitHub Raw URL (json脚本格式)
+    GITHUB_URL = "https://raw.githubusercontent.com/dawwiqingyi/daweiqingyi/refs/heads/main/Whitelist.json",
+    -- 备用白名单URL (可选)
+    BACKUP_URL = "https://gitee.com/wyp887758/weidada/raw/master/Whitelist.json",
+    -- 请求超时时间(秒)
+    TIMEOUT = 10,
+    -- 是否启用本地缓存
+    ENABLE_CACHE = true,
+    -- 缓存有效期(秒)
+    CACHE_DURATION = 1000
+}
+
+-- UIStroke兼容性全局函数
+local function createUIStrokeCompatibleCode(code)
+    if not code then return code end
+    
+    -- 检查UIStroke是否被支持
+    local uiStrokeSupported = pcall(function()
+        local testGui = Instance.new("ScreenGui")
+        local testLabel = Instance.new("TextLabel")
+        testLabel.Parent = testGui
+        local testStroke = Instance.new("UIStroke")
+        testStroke.Parent = testLabel
+        testGui:Destroy()
+    end)
+    
+    if not uiStrokeSupported then
+        -- 替换UIStroke相关代码为兼容性代码
+        code = code:gsub("UIStroke", "-- UIStroke (版本不支持)")
+        code = code:gsub('Instance%.new%("UIStroke"%)', "nil -- UIStroke不支持")
+        code = code:gsub('Instance%.new%(\"UIStroke\"%)', "nil -- UIStroke不支持")
+        -- 处理可能的UIStroke属性设置
+        code = code:gsub("%.UIStroke", ".UIStroke_Disabled")
+        -- print("[兼容性修复] 检测到UIStroke不被支持，已自动修复相关代码")
+    end
+    
+    return code
+end
+
+-- 白名单验证函数（仅用户名验证）
+local function verifyWhitelist()
+    local LocalPlayer = Players.LocalPlayer
+    if not LocalPlayer then
+        return false, "无法获取玩家信息"
+    end
+    
+    -- 获取玩家信息
+    local playerName = LocalPlayer.Name
+    local displayName = LocalPlayer.DisplayName
+    
+    -- print("[白名单] 正在验证玩家:")
+    -- print("  用户名: " .. playerName)
+    -- print("  昵称名: " .. displayName)
+    
+    -- 尝试从网络获取白名单
+    local function fetchWhitelist(url)
+    -- print("[白名单] 正在尝试访问网络，请稍后...")
+
+        -- print("[白名单] 尝试访问: " .. url)
+        local success, result = pcall(function()
+            return game:HttpGet(url)
+        end)
+        
+        if success and result then
+            -- print("[白名单] 网络请求成功，开始解析数据...")
+            
+            -- 根据URL扩展名选择解析方式
+            local isLuaFile = url:lower():find("%.lua") ~= nil
+            local isJsonFile = url:lower():find("%.json") ~= nil
+            
+            local parseSuccess, whitelistData
+            if isLuaFile then
+                -- 对于Lua文件使用loadstring
+                parseSuccess, whitelistData = pcall(function()
+                    local func = loadstring(result)
+                    if func then
+                        return func()
+                    else
+                        error("无法解析Lua代码")
+                    end
+                end)
+            elseif isJsonFile then
+                -- 对于JSON文件使用JSONDecode
+                parseSuccess, whitelistData = pcall(function()
+                    return HttpService:JSONDecode(result)
+                end)
+            else
+                -- 默认尝试两种解析方式
+                parseSuccess, whitelistData = pcall(function()
+                    -- 首先尝试Lua解析
+                    local func = loadstring(result)
+                    if func then
+                        return func()
+                    end
+                    -- 如果Lua解析失败，尝试JSON解析
+                    return HttpService:JSONDecode(result)
+                end)
+            end
+            
+            if parseSuccess and whitelistData then
+                -- print("[白名单] 数据解析成功")
+                return whitelistData
+            else
+                -- print("[白名单] 数据解析失败: " .. tostring(whitelistData))
+            end
+        else
+            -- print("[白名单] 网络请求失败: " .. tostring(result))
+        end
+        
+        return nil
+    end
+    
+    -- 获取白名单数据
+    local whitelistData = fetchWhitelist(WHITELIST_CONFIG.GITHUB_URL)
+    
+    -- 如果主URL失败，尝试备用URL
+    if not whitelistData and WHITELIST_CONFIG.BACKUP_URL then
+        -- print("[白名单] 主URL失败，尝试备用URL...")
+        whitelistData = fetchWhitelist(WHITELIST_CONFIG.BACKUP_URL)
+    end
+    
+    -- 如果网络请求失败，使用本地备用白名单
+    if not whitelistData then
+        -- print("[白名单] 网络请求失败，使用本地备用白名单")
+        whitelistData = {
+            version = "1.0",
+            usernames = {
+                ["weidada"] = true,
+                ["得不到就毁受想要也只能干望着"] = true
+                -- 保留必要的用户名，移除示例用户名以避免混淆
+            }
+        }
+    end
+    
+    -- 验证玩家是否在白名单中（仅用户名验证）
+    if whitelistData and whitelistData.usernames then
+        if whitelistData.usernames[playerName] or whitelistData.usernames[displayName] then
+            -- 例如在某些游戏引擎中
+        -- print("[白名单] 验证成功 (用户名): " .. (whitelistData.usernames[playerName] and playerName or displayName))
+            return true, "验证成功" 
+            
+        end
+    end
+    return false, "温馨提示：使用本脚本所引发的一切问题，与创作者无关联，请自行承担后果。否则请退出脚本！\n\n⚠️您不在白名单中，无法使用此脚本⚠️\n若您索要白名单，默认视为同意此条款！"
+    
+end
+
+
+
+
+-- 显示验证失败消息
+local function showAccessDenied(reason)
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "WhitelistDeniedGui"
+    screenGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+    
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 400, 0, 200)
+    frame.Position = UDim2.new(0.5, -200, 0.5, -100)
+    frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    frame.BorderSizePixel = 2
+    frame.BorderColor3 = Color3.fromRGB(255, 0, 0)
+    frame.Parent = screenGui
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = frame
+    
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 40)
+    title.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+    title.Text = "⚠️访问被拒绝⚠️"
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.Font = Enum.Font.SourceSansBold
+    title.TextSize = 20
+    title.Parent = frame
+    
+    local titleCorner = Instance.new("UICorner")
+    titleCorner.CornerRadius = UDim.new(0, 8)
+    titleCorner.Parent = title
+    
+    local message = Instance.new("TextLabel")
+    message.Size = UDim2.new(1, -20, 1, -80)
+    message.Position = UDim2.new(0, 10, 0, 50)
+    message.BackgroundTransparency = 1
+    message.Text = reason .. "\n请联系管理员申请白名单权限！\nQ号: 749204033"
+    message.TextColor3 = Color3.fromRGB(255, 255, 255)
+    message.Font = Enum.Font.SourceSans
+    message.TextSize = 16
+    message.TextWrapped = true
+    message.TextYAlignment = Enum.TextYAlignment.Top
+    message.Parent = frame
+    
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Size = UDim2.new(0, 80, 0, 30)
+    closeBtn.Position = UDim2.new(0.5, -40, 1, -32)
+    closeBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+    closeBtn.Text = "关闭"
+    closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeBtn.Font = Enum.Font.SourceSans
+    closeBtn.TextSize = 14
+    closeBtn.Parent = frame
+    
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 5)
+    btnCorner.Parent = closeBtn
+    
+    closeBtn.MouseButton1Click:Connect(function()
+        screenGui:Destroy()
+    end)
+    
+    -- 5秒后自动关闭
+    task.wait(5)
+    if screenGui and screenGui.Parent then
+        screenGui:Destroy()
+    end
+end
+
+-- 执行白名单验证
+-- print("[白名单] 开始验证...")
+local isAuthorized, message = verifyWhitelist()
+
+if not isAuthorized then
+    -- warn("[白名单] 验证失败: " .. message)
+    showAccessDenied(message)
+    return -- 阻止脚本继续执行
+end
+
+-- print("[白名单] 验证通过，脚本开始加载...")
+
+-- ========================================
+-- 主脚本开始
+-- ========================================
+
+
+
+
 
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
@@ -93,7 +336,6 @@ env.OnlineAnimationPackList = env.OnlineAnimationPackList or {}
 env.OnlineCustomAnimationPackDB = env.OnlineCustomAnimationPackDB or {}
 env.OnlineCustomAnimationPackList = env.OnlineCustomAnimationPackList or {}
 
--- 将上一版本混放在普通库存中的自定义包迁移到独立仓库
 for index = #env.OnlineAnimationPackList, 1, -1 do
 	local pack = env.OnlineAnimationPackList[index]
 	if pack and pack.Custom then
@@ -303,7 +545,6 @@ if not parentSet or not gui.Parent then
 	if not coreOk then gui.Parent = player:WaitForChild("PlayerGui") end
 end
 
--- 全屏透明阻挡层：TextButton 默认吞掉所有输入，防止商城打开后点击穿透到背后的 UI
 local clickBlocker = create("TextButton", {
 	Name = "ClickBlocker",
 	Size = UDim2.new(1, 0, 1, 0),
@@ -353,7 +594,6 @@ registerThemed(titleLabel, "text", "TextColor3")
 local subtitleLabel = create("TextLabel", { Position = UDim2.fromOffset(4, 28), Size = UDim2.new(1, -500, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "QQ交流群：1075988910", TextColor3 = COLORS.dim, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left }, titleBar)
 registerThemed(subtitleLabel, "dim", "TextColor3")
 
--- 关闭按钮
 local closeButton = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(32, 30), BackgroundColor3 = COLORS.card, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "×", TextColor3 = COLORS.muted, TextSize = 22 }, titleBar)
 addCorner(closeButton, 7)
 addStroke(closeButton, COLORS.stroke, 1)
@@ -362,7 +602,6 @@ registerThemed(closeButton:FindFirstChildOfClass("UIStroke"), "stroke", "Color")
 closeButton.MouseEnter:Connect(function() TweenService:Create(closeButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("closeHover"), TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromOffset(34, 32) }):Play() end)
 closeButton.MouseLeave:Connect(function() TweenService:Create(closeButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("card"), TextColor3 = themeColor("muted"), Size = UDim2.fromOffset(32, 30) }):Play() end)
 
--- 主题按钮
 local themeButton = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -52, 0.5, 0), Size = UDim2.fromOffset(32, 30), BackgroundColor3 = COLORS.card, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "🌙", TextColor3 = COLORS.muted, TextSize = 16 }, titleBar)
 addCorner(themeButton, 7)
 addStroke(themeButton, COLORS.stroke, 1)
@@ -371,7 +610,6 @@ registerThemed(themeButton:FindFirstChildOfClass("UIStroke"), "stroke", "Color")
 themeButton.MouseEnter:Connect(function() TweenService:Create(themeButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("cardHover"), Size = UDim2.fromOffset(34, 32) }):Play() end)
 themeButton.MouseLeave:Connect(function() TweenService:Create(themeButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("card"), Size = UDim2.fromOffset(32, 30) }):Play() end)
 
--- 库存按钮
 local inventoryButton = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 0.5, 0), Size = UDim2.fromOffset(68, 28), BackgroundColor3 = COLORS.card, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "库存 (0)", TextColor3 = COLORS.accent, TextSize = 10 }, titleBar)
 addCorner(inventoryButton, 7)
 addStroke(inventoryButton, COLORS.accent, 1)
@@ -379,7 +617,6 @@ registerThemed(inventoryButton, "card", "BackgroundColor3")
 inventoryButton.MouseEnter:Connect(function() TweenService:Create(inventoryButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("cardHover") }):Play() end)
 inventoryButton.MouseLeave:Connect(function() TweenService:Create(inventoryButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("card") }):Play() end)
 
--- 自定义搭配按钮（库存页位于返回搜索右侧）
 local customButton = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 0.5, 0), Size = UDim2.fromOffset(60, 28), BackgroundColor3 = COLORS.card, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "自定义", TextColor3 = COLORS.accent, TextSize = 10, Visible = false }, titleBar)
 addCorner(customButton, 7)
 addStroke(customButton, COLORS.accent, 1)
@@ -389,7 +626,6 @@ registerThemed(customButton:FindFirstChildOfClass("UIStroke"), "accent", "Color"
 customButton.MouseEnter:Connect(function() TweenService:Create(customButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("cardHover"), Size = UDim2.fromOffset(62, 30) }):Play() end)
 customButton.MouseLeave:Connect(function() TweenService:Create(customButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("card"), Size = UDim2.fromOffset(60, 28) }):Play() end)
 
--- 玩家动画查看按钮
 local playerButton = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -168, 0.5, 0), Size = UDim2.fromOffset(52, 28), BackgroundColor3 = COLORS.card, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "玩家", TextColor3 = COLORS.accent, TextSize = 10, Visible = false }, titleBar)
 addCorner(playerButton, 7)
 addStroke(playerButton, COLORS.accent, 1)
@@ -399,7 +635,6 @@ registerThemed(playerButton:FindFirstChildOfClass("UIStroke"), "accent", "Color"
 playerButton.MouseEnter:Connect(function() TweenService:Create(playerButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("cardHover") }):Play() end)
 playerButton.MouseLeave:Connect(function() TweenService:Create(playerButton, TweenInfo.new(0.15), { BackgroundColor3 = themeColor("card") }):Play() end)
 
--- 主页搜索框
 local searchBox = create("TextBox", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -286, 0.5, 0), Size = UDim2.fromOffset(104, 28), BackgroundColor3 = COLORS.card, BorderSizePixel = 0, ClearTextOnFocus = false, Font = Enum.Font.Gotham, PlaceholderText = "搜索动画包...", PlaceholderColor3 = COLORS.muted, Text = "", TextColor3 = COLORS.text, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left }, titleBar)
 addCorner(searchBox, 7)
 local searchBoxStroke = addStroke(searchBox, COLORS.stroke, 1)
@@ -411,14 +646,12 @@ searchBox.FocusLost:Connect(function() TweenService:Create(searchBoxStroke, Twee
 create("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 8) }, searchBox)
 create("TextLabel", { Position = UDim2.fromOffset(10, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "⌕", TextColor3 = COLORS.muted, TextSize = 14, ZIndex = 2, Parent = searchBox })
 
--- 主页搜索按钮
 local searchButton = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -228, 0.5, 0), Size = UDim2.fromOffset(50, 28), BackgroundColor3 = COLORS.accent, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "搜索", TextColor3 = Color3.new(1, 1, 1), TextSize = 10 }, titleBar)
 addCorner(searchButton, 7)
 registerThemed(searchButton, "accent", "BackgroundColor3")
 searchButton.MouseEnter:Connect(function() TweenService:Create(searchButton, TweenInfo.new(0.15), { Size = UDim2.fromOffset(52, 30), BackgroundColor3 = themeColor("accentHover") }):Play() end)
 searchButton.MouseLeave:Connect(function() TweenService:Create(searchButton, TweenInfo.new(0.15), { Size = UDim2.fromOffset(50, 28), BackgroundColor3 = themeColor("accent") }):Play() end)
 
--- 库存搜索框
 local inventorySearchBox = create("TextBox", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -256, 0.5, 0), Size = UDim2.fromOffset(104, 26), BackgroundColor3 = COLORS.card, BorderSizePixel = 0, Font = Enum.Font.Gotham, PlaceholderText = "搜索库存...", PlaceholderColor3 = COLORS.muted, Text = "", TextColor3 = COLORS.text, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Visible = false }, titleBar)
 addCorner(inventorySearchBox, 7)
 addStroke(inventorySearchBox, COLORS.stroke, 1)
@@ -426,7 +659,6 @@ registerThemed(inventorySearchBox, "card", "BackgroundColor3")
 registerThemed(inventorySearchBox, "text", "TextColor3")
 create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 24) }, inventorySearchBox)
 
--- 库存清除按钮
 local inventoryClearButton = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = COLORS.panel, BackgroundTransparency = 1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "×", TextColor3 = COLORS.muted, TextSize = 14, Visible = false, ZIndex = 2 }, inventorySearchBox)
 addCorner(inventoryClearButton, 9)
 inventoryClearButton.MouseEnter:Connect(function() TweenService:Create(inventoryClearButton, TweenInfo.new(0.12), { BackgroundTransparency = 0, BackgroundColor3 = themeColor("cardHover"), TextColor3 = themeColor("text") }):Play() end)
@@ -480,7 +712,6 @@ closeButton.MouseButton1Click:Connect(function()
 	task.delay(0.22, function() if gui and gui.Parent then gui:Destroy() end end)
 end)
 
--- 和霸凌总榜一样：点击 UI 以外的区域自动关闭
 do
 	local closeOutsideConn
 	local function closeMenuWithAnim()
@@ -493,9 +724,9 @@ do
 		if closeOutsideConn then closeOutsideConn:Disconnect() end
 		task.delay(0.22, function() if gui and gui.Parent then gui:Destroy() end end)
 	end
-	-- 点击全屏透明阻挡层（UI 外部）关闭
+	
 	clickBlocker.MouseButton1Click:Connect(closeMenuWithAnim)
-	-- 兜底：全局输入检测，鼠标/触摸落在主面板之外也关闭
+	
 	closeOutsideConn = UserInputService.InputBegan:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
 			return
@@ -831,7 +1062,6 @@ local function applyPack(pack)
 	return true, string.format("已应用：%s（替换 %d 项）", pack.Name, changed)
 end
 
--- 新增：用于在角色已加载好时，自动应用保存的动画包
 local function applySavedPackToExistingCharacter()
 	if not activePack then return end
 	local character = player.Character
@@ -839,14 +1069,13 @@ local function applySavedPackToExistingCharacter()
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local animate = character:FindFirstChild("Animate")
 	if humanoid and animate and humanoid.RigType == Enum.HumanoidRigType.R15 then
-		task.wait(0.5) -- 稍微等一小会儿，确保 Animate 里的子项完全初始化
+		task.wait(0.5) 
 		if player.Character == character then
 			applyPack(activePack)
 		end
 	end
 end
 
--- 监听重生事件
 player.CharacterAdded:Connect(function(character)
 	if not activePack then return end
 	task.spawn(function()
@@ -864,7 +1093,6 @@ local function createPackFromBundle(bundle)
 	return { BundleId = bundle.BundleId, Name = bundle.Name, name = bundle.Name, ProductId = bundle.ProductId, CreatorName = bundle.CreatorName, Price = bundle.Price, PriceStatus = bundle.PriceStatus, Animations = animations, Source = "Roblox Catalog" }, animationCount
 end
 
--- ===== 商城卡片 =====
 local function createResultCard(bundle, order)
 	local storedPack = env.OnlineAnimationPackDB[tostring(bundle.BundleId)]
 	if not storedPack and bundle.Animations then storedPack = bundle end
@@ -966,7 +1194,6 @@ local function playFavoriteEffect(card, starButton, favorited)
 	TweenService:Create(card, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundColor3 = originalColor }):Play()
 end
 
--- ===== 库存卡片 =====
 local function createInventoryCard(pack, order, isMatched)
 	local cardBgColor = isMatched and Color3.fromRGB(40, 60, 100) or themeColor("card")
 	local strokeColor = isMatched and themeColor("accent") or COLORS.stroke
@@ -1069,7 +1296,6 @@ local function matchesInventoryQuery(pack)
 	return string.find(name, query, 1, true) ~= nil or string.find(creator, query, 1, true) ~= nil or string.find(bundleId, query, 1, true) ~= nil
 end
 
--- ===== 库存渲染逻辑 =====
 local function renderInventoryGrid()
 	clearInventoryGrid()
 	local packs = {}
@@ -1108,7 +1334,6 @@ local function renderInventoryGrid()
 	return #packs
 end
 
--- ===== 主页渲染逻辑 =====
 local function renderSearchResults()
 	clearResults()
 	if #currentBundles == 0 then
@@ -1125,7 +1350,6 @@ local function renderSearchResults()
 	setStatus(string.format("%s：共 %d 个动画包", currentSourceLabel, #currentBundles), themeColor("muted"))
 end
 
--- ===== 自定义动画搭配 =====
 local customPanel = create("Frame", { Name = "CustomMixer", Position = UDim2.fromOffset(14, 58), Size = UDim2.new(1, -28, 1, -72), BackgroundTransparency = 1, Visible = false }, main)
 local customRepositoryPanel
 local playerPanel
@@ -1163,14 +1387,31 @@ applyCustomButton.MouseLeave:Connect(function() TweenService:Create(applyCustomB
 
 local customCategoryTitle = create("TextLabel", { Position = UDim2.fromOffset(0, 38), Size = UDim2.fromOffset(94, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "动作类型", TextColor3 = COLORS.muted, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left }, customPanel)
 registerThemed(customCategoryTitle, "muted", "TextColor3")
-local customOptionTitle = create("TextLabel", { Position = UDim2.fromOffset(102, 38), Size = UDim2.new(1, -102, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "选择来源动画包", TextColor3 = COLORS.muted, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left }, customPanel)
+local customOptionTitle = create("TextLabel", { Position = UDim2.fromOffset(102, 38), Size = UDim2.new(1, -102 - 118, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "选择来源动画包", TextColor3 = COLORS.muted, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left }, customPanel)
 registerThemed(customOptionTitle, "muted", "TextColor3")
 
-local customCategoryList = create("ScrollingFrame", { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(0, 94, 1, -100), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), ScrollBarThickness = 3, ScrollBarImageColor3 = COLORS.stroke, ScrollingDirection = Enum.ScrollingDirection.Y }, customPanel)
+local customSearchBox = create("TextBox", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 38), Size = UDim2.fromOffset(96, 22), BackgroundColor3 = COLORS.card, BorderSizePixel = 0, ClearTextOnFocus = false, Font = Enum.Font.Gotham, Text = "", PlaceholderText = "搜索动画包...", PlaceholderColor3 = COLORS.dim, TextColor3 = COLORS.text, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left }, customPanel)
+addCorner(customSearchBox, 6)
+addStroke(customSearchBox, COLORS.stroke, 1)
+create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 20) }, customSearchBox)
+registerThemed(customSearchBox, "card", "BackgroundColor3")
+registerThemed(customSearchBox, "text", "TextColor3")
+registerThemed(customSearchBox:FindFirstChildOfClass("UIStroke"), "stroke", "Color")
+
+local customSearchClearButton = create("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -2, 0, 40), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = COLORS.card, BackgroundTransparency = 1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "×", TextColor3 = COLORS.muted, TextSize = 14, Visible = false, ZIndex = 3 }, customPanel)
+customSearchClearButton.MouseEnter:Connect(function() TweenService:Create(customSearchClearButton, TweenInfo.new(0.12), { BackgroundTransparency = 0.2, BackgroundColor3 = themeColor("cardHover"), TextColor3 = themeColor("text") }):Play() end)
+customSearchClearButton.MouseLeave:Connect(function() TweenService:Create(customSearchClearButton, TweenInfo.new(0.12), { BackgroundTransparency = 1, TextColor3 = themeColor("muted") }):Play() end)
+customSearchClearButton.MouseButton1Click:Connect(function()
+	customSearchBox.Text = ""
+	customSearchBox:CaptureFocus()
+end)
+local customSearchQuery = ""
+
+local customCategoryList = create("ScrollingFrame", { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(0, 94, 1, -122), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), ScrollBarThickness = 3, ScrollBarImageColor3 = COLORS.stroke, ScrollingDirection = Enum.ScrollingDirection.Y }, customPanel)
 local customCategoryLayout = create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, customCategoryList)
 customCategoryLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() customCategoryList.CanvasSize = UDim2.fromOffset(0, customCategoryLayout.AbsoluteContentSize.Y + 4) end)
 
-local customOptions = create("ScrollingFrame", { Position = UDim2.fromOffset(102, 62), Size = UDim2.new(1, -102, 1, -100), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), ScrollBarThickness = 4, ScrollBarImageColor3 = COLORS.stroke, ScrollingDirection = Enum.ScrollingDirection.Y }, customPanel)
+local customOptions = create("ScrollingFrame", { Position = UDim2.fromOffset(102, 84), Size = UDim2.new(1, -102, 1, -122), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), ScrollBarThickness = 4, ScrollBarImageColor3 = COLORS.stroke, ScrollingDirection = Enum.ScrollingDirection.Y }, customPanel)
 local customOptionLayout = create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, customOptions)
 customOptionLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() customOptions.CanvasSize = UDim2.fromOffset(0, customOptionLayout.AbsoluteContentSize.Y + 6) end)
 
@@ -1272,9 +1513,26 @@ local function renderCustomOptions()
 	customOptions.CanvasPosition = Vector2.zero
 	local category = getCustomCategory(currentCustomCategory)
 	local packs = getCustomOptionPacks(category.key)
-	customOptionTitle.Text = string.format("选择「%s」来源 · %d 个可用动画包", category.label, #packs)
+	local totalCount = #packs
+	
+	local query = string.lower((customSearchQuery or ""):gsub("%s+", ""))
+	if query ~= "" then
+		local filtered = {}
+		for _, pack in ipairs(packs) do
+			local nameLower = string.lower(tostring(pack.Name or ""))
+			if nameLower:find(query, 1, true) then table.insert(filtered, pack) end
+		end
+		packs = filtered
+	end
+	if query ~= "" then
+		customOptionTitle.Text = string.format("选择「%s」来源 · 匹配 %d/%d 个动画包", category.label, #packs, totalCount)
+	else
+		customOptionTitle.Text = string.format("选择「%s」来源 · %d 个可用动画包", category.label, #packs)
+	end
 	if #packs == 0 then
-		local empty = create("TextLabel", { Name = "CustomOption", Size = UDim2.new(1, -6, 0, 64), BackgroundColor3 = themeColor("panel"), BorderSizePixel = 0, Font = Enum.Font.Gotham, Text = "库存中暂无包含此动作的动画包\n请先搜索并入库其他动画包", TextColor3 = themeColor("muted"), TextSize = 9, LayoutOrder = 1 }, customOptions)
+		local emptyText = (query ~= "") and string.format("没有名字包含「%s」的动画包\n清除搜索框查看全部 %d 个", customSearchQuery, totalCount)
+			or "库存中暂无包含此动作的动画包\n请先搜索并入库其他动画包"
+		local empty = create("TextLabel", { Name = "CustomOption", Size = UDim2.new(1, -6, 0, 64), BackgroundColor3 = themeColor("panel"), BorderSizePixel = 0, Font = Enum.Font.Gotham, Text = emptyText, TextColor3 = themeColor("muted"), TextSize = 9, LayoutOrder = 1 }, customOptions)
 		addCorner(empty, 7)
 		registerThemed(empty, "panel", "BackgroundColor3")
 		registerThemed(empty, "muted", "TextColor3")
@@ -1325,6 +1583,12 @@ refreshCustomMixer = function()
 	renderCustomOptions()
 	updateCustomSummary()
 end
+
+customSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	customSearchQuery = customSearchBox.Text
+	customSearchClearButton.Visible = customSearchBox.Text ~= ""
+	if refreshCustomMixer and viewMode == "custom" then refreshCustomMixer() end
+end)
 
 local function buildCustomPack()
 	local animations = {}
@@ -1433,7 +1697,6 @@ applyCustomButton.MouseButton1Click:Connect(function()
 	task.delay(1.2, function() if applyCustomButton and applyCustomButton.Parent then applyCustomButton.Text = "应用搭配" end end)
 end)
 
--- ===== 独立自定义仓库 =====
 do
 	customRepositoryPanel = create("Frame", { Name = "CustomRepository", Position = UDim2.fromOffset(14, 58), Size = UDim2.new(1, -28, 1, -72), BackgroundTransparency = 1, Visible = false }, main)
 	local repositoryHeader = create("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = COLORS.panel, BorderSizePixel = 0 }, customRepositoryPanel)
@@ -1653,6 +1916,7 @@ do
 		inventoryGrid.Visible = false
 		inventorySearchBox.Visible = false
 		inventoryClearButton.Visible = false
+		customSearchBox.Text = ""
 		customPanel.Visible = false
 		customRepositoryPanel.Visible = true
 		playerPanel.Visible = false
@@ -1665,7 +1929,6 @@ do
 	end)
 end
 
--- ===== 查看玩家动画包 =====
 do
 	playerPanel = create("Frame", { Name = "Players", Position = UDim2.fromOffset(14, 58), Size = UDim2.new(1, -28, 1, -72), BackgroundTransparency = 1, Visible = false }, main)
 
@@ -2008,6 +2271,7 @@ do
 		inventoryGrid.Visible = false
 		inventorySearchBox.Visible = false
 		inventoryClearButton.Visible = false
+		customSearchBox.Text = ""
 		customPanel.Visible = false
 		customRepositoryPanel.Visible = false
 		playerPanel.Visible = true
@@ -2030,6 +2294,7 @@ local function showSearchView()
 	playerPanel.Visible = false
 	inventorySearchBox.Visible = false
 	inventoryClearButton.Visible = false
+	customSearchBox.Text = ""
 	renderSearchResults()
 end
 
@@ -2050,6 +2315,7 @@ local function showInventory()
 	inventorySearchBox.Text = ""
 	inventoryQuery = ""
 	inventoryClearButton.Visible = false
+	customSearchBox.Text = ""
 
 	local count = renderInventoryGrid()
 	if count == 0 then showHint("库存为空；先搜索并入库动画包", themeColor("muted"), 2.2)
@@ -2246,7 +2512,7 @@ end
 local defaultBoardIndex = #BOARD_TABS
 task.spawn(function()
 	task.wait(0.2)
-	-- 脚本加载时，尝试对现有角色应用保存的包
+	
 	applySavedPackToExistingCharacter()
 	startBoard(BOARD_TABS[defaultBoardIndex], defaultBoardIndex)
 end)
